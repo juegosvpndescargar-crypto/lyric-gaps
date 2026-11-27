@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyric Gaps · practica inglés con canciones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#15111f;--pn:#1f1a31;--bd:#352d52;--tx:#efeaff;--mu:#9a90bd;--ac:#ff5c93;--ok:#4fd1c5;--bad:#ff8a5c;--hl:#2b2347}
+@media(prefers-color-scheme:light){:root{--bg:#f6f2ff;--pn:#fff;--bd:#d9d0f0;--tx:#221a3a;--mu:#6c628f;--ac:#d6246a;--ok:#0b8f84;--bad:#c4501f;--hl:#efe8ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+h1{font:800 1.6rem "Bricolage Grotesque",system-ui,sans-serif;margin:0}
+header{padding:20px 20px 4px;max-width:1200px;margin:auto}
+header p{margin:4px 0 0;color:var(--mu)}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;max-width:1200px;margin:auto;padding:16px 20px 40px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.pn{background:var(--pn);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.col{display:flex;flex-direction:column;gap:16px}
+h2{font:600 1rem "Bricolage Grotesque",system-ui,sans-serif;margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=number]{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:9px 10px;font:inherit;min-width:0}
+input[type=text].grow{flex:1}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:9px 14px;font:700 .95rem inherit;cursor:pointer}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#results{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:220px;overflow:auto}
+#results button{background:var(--bg);color:var(--tx);border:1px solid var(--bd);text-align:left;font-weight:400}
+#results button:hover{border-color:var(--ac)}
+#results small{color:var(--mu)}
+.vid{aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+.vid iframe{width:100%;height:100%}
+#status{min-height:1.5em;color:var(--mu)}
+#status.warn{color:var(--bad);font-weight:700}
+label{color:var(--mu);font-size:.9rem}
+#lyrics{max-height:72vh;overflow:auto;padding:6px 2px}
+.ln{padding:8px 12px;border-radius:8px;color:var(--mu);cursor:pointer;line-height:2.1}
+.ln.cur{background:var(--hl);color:var(--tx);box-shadow:inset 3px 0 var(--ac)}
+.ln.done:not(.cur){color:var(--tx);opacity:.75}
+.gap{background:var(--bg);color:var(--tx);border:0;border-bottom:2px solid var(--ac);border-radius:4px 4px 0 0;padding:1px 4px;font:inherit;text-align:center;margin:0 2px}
+.gap:disabled{border-color:var(--ok);color:var(--ok);background:transparent;opacity:1;-webkit-text-fill-color:var(--ok)}
+.gap.rev{border-color:var(--bad);color:var(--bad);-webkit-text-fill-color:var(--bad)}
+.gap.no{animation:sh .25s}
+@keyframes sh{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@media(prefers-reduced-motion:reduce){.gap.no{animation:none}}
+.empty{color:var(--mu);padding:20px 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lyric Gaps</h1>
+  <p>Busca una canción, pega su vídeo de YouTube y completa las palabras que faltan mientras suena.</p>
+</header>
+<main>
+  <div class="col">
+    <section class="pn">
+      <h2>1. Busca la letra</h2>
+      <div class="row">
+        <input type="text" id="q" class="grow" placeholder="Artista y título, p. ej. Adele Hello">
+        <button id="btnSearch">Buscar</button>
+      </div>
+      <div id="results"></div>
+    </section>
+    <section class="pn">
+      <h2>2. Pega el vídeo</h2>
+      <div class="row">
+        <input type="text" id="yt" class="grow" placeholder="https://www.youtube.com/watch?v=...">
+        <button id="btnLoad">Cargar vídeo</button>
+      </div>
+    </section>
+    <section class="pn">
+      <div class="vid"><div id="player"></div></div>
+      <div class="row" style="margin-top:12px">
+        <button id="btnStart">Empezar</button>
+        <button class="sec" id="btnRev">Revelar línea</button>
+        <label>Huecos <input type="number" id="pct" min="5" max="80" value="25" style="width:64px">%</label>
+        <label>Desfase <input type="number" id="off" step="0.5" value="0" style="width:70px">s</label>
+      </div>
+      <p id="status" aria-live="polite"></p>
+      <p id="score" style="margin:0;color:var(--mu)"></p>
+    </section>
+  </div>
+  <section class="pn">
+    <h2 id="songTitle">Letra</h2>
+    <div id="lyrics"><p class="empty">Busca y elige una canción para ver la letra aquí.</p></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let lines = [], player = null, cur = -1, waiting = false, ytReady = false, pendingId = null, hits = 0, total = 0, song = null;
+
+/* ---------- LRCLIB ---------- */
+async function search() {
+  const q = $('q').value.trim(), box = $('results');
+  if (!q) return;
+  box.textContent = 'Buscando…';
+  try {
+    const r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(q));
+    if (!r.ok) throw new Error(r.status);
+    const data = (await r.json()).filter(x => x.syncedLyrics);
+    box.innerHTML = '';
+    if (!data.length) { box.textContent = 'Sin letras sincronizadas para esa búsqueda. Prueba con otro título.'; return; }
+    data.slice(0, 15).forEach(s => {
+      const b = document.createElement('button');
+      const m = Math.floor(s.duration / 60), sec = String(Math.round(s.duration % 60)).padStart(2, '0');
+      b.innerHTML = `${esc(s.trackName)} <small>· ${esc(s.artistName)} · ${m}:${sec}</small>`;
+      b.onclick = () => loadSong(s);
+      box.appendChild(b);
+    });
+  } catch (e) { box.textContent = 'No se pudo consultar LRCLIB. Revisa tu conexión e inténtalo de nuevo.'; }
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function parseLRC(text) {
+  const out = [];
+  for (const l of text.split('\n')) {
+    const tags = [...l.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+    const txt = l.replace(/\[[^\]]*\]/g, '').trim();
+    if (!tags.length || !txt) continue;
+    tags.forEach(m => out.push({ t: +m[1] * 60 + parseFloat(m[2]), text: txt }));
+  }
+  out.sort((a, b) => a.t - b.t);
+  out.forEach((o, i) => o.end = Math.min(i < out.length - 1 ? out[i + 1].t : Infinity, o.t + 10));
+  return out;
+}
+
+function loadSong(s) {
+  song = s;
+  lines = parseLRC(s.syncedLyrics);
+  $('songTitle').textContent = `${s.trackName} — ${s.artistName}`;
+  buildLyrics();
+  setStatus('Letra cargada. Pega el vídeo de YouTube y pulsa Empezar.');
+}
+
+/* ---------- Huecos ---------- */
+const norm = s => s.toLowerCase().replace(/[’‘]/g, "'").normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+function buildLyrics() {
+  const box = $('lyrics'); box.innerHTML = '';
+  const pct = Math.min(80, Math.max(5, +$('pct').value || 25)) / 100;
+  hits = 0; total = 0; cur = -1; waiting = false;
+  lines.forEach((ln, i) => {
+    const toks = ln.text.split(/\s+/);
+    const cand = toks.map((_, k) => k).filter(k => /[\p{L}\p{N}]/u.test(toks[k]));
+    let n = Math.round(cand.length * pct);
+    if (!n && cand.length >= 3) n = 1;
+    for (let k = cand.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [cand[k], cand[j]] = [cand[j], cand[k]]; }
+    const hide = new Set(cand.slice(0, n));
+    const div = document.createElement('div');
+    div.className = 'ln'; div.dataset.i = i; ln.inputs = [];
+    toks.forEach((tok, k) => {
+      if (!hide.has(k)) { div.append(tok + ' '); return; }
+      const m = tok.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u);
+      div.append(m[1]);
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.className = 'gap'; inp.dataset.w = m[2];
+      inp.size = Math.max(2, m[2].length); inp.autocomplete = 'off'; inp.autocapitalize = 'off'; inp.spellcheck = false;
+      inp.setAttribute('aria-label', 'Palabra oculta de ' + m[2].length + ' letras');
+      inp.addEventListener('input', () => check(inp, i));
+      inp.addEventListener('click', e => e.stopPropagation());
+      div.append(inp, m[3] + ' ');
+      ln.inputs.push(inp); total++;
+    });
+    div.onclick = () => seekLine(i);
+    box.appendChild(div);
+  });
+  updateScore();
+}
+
+function check(inp, i) {
+  if (norm(inp.value) !== norm(inp.dataset.w)) {
+    if (inp.value.length >= inp.dataset.w.length && norm(inp.value).length >= norm(inp.dataset.w).length) {
+      inp.classList.remove('no'); void inp.offsetWidth; inp.classList.add('no');
+    }
+    return;
+  }
+  inp.value = inp.dataset.w; inp.disabled = true; hits++; updateScore();
+  afterSolve(i);
+}
+
+function afterSolve(i) {
+  const next = lines[i].inputs.find(x => !x.disabled);
+  if (next) { next.focus({ preventScroll: true }); return; }
+  $('lyrics').children[i].classList.add('done');
+  if (waiting && i === cur) { waiting = false; setStatus(''); player && player.playVideo(); }
+}
+
+function revealLine() {
+  if (cur < 0) return;
+  lines[cur].inputs.forEach(x => { if (!x.disabled) { x.value = x.dataset.w; x.disabled = true; x.classList.add('rev'); } });
+  afterSolve(cur);
+}
+
+function updateScore() { $('score').textContent = total ? `Aciertos: ${hits} de ${total} palabras` : ''; }
+function setStatus(t, warn) { const s = $('status'); s.textContent = t; s.className = warn ? 'warn' : ''; }
+
+/* ---------- YouTube ---------- */
+function ytId(u) {
+  u = u.trim();
+  const m = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/);
+  return m ? m[1] : (/^[\w-]{11}$/.test(u) ? u : null);
+}
+
+function loadVideo() {
+  const id = ytId($('yt').value);
+  if (!id) { setStatus('No reconozco esa URL de YouTube. Pega el enlace completo del vídeo.', true); return; }
+  if (player && player.cueVideoById) { player.cueVideoById(id); setStatus('Vídeo cargado.'); return; }
+  pendingId = id;
+  if (ytReady) createPlayer();
+  else if (!document.getElementById('ytapi')) {
+    const s = document.createElement('script'); s.id = 'ytapi'; s.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(s);
+  }
+}
+window.onYouTubeIframeAPIReady = () => { ytReady = true; if (pendingId) createPlayer(); };
+
+function createPlayer() {
+  player = new YT.Player('player', {
+    videoId: pendingId, width: '100%', height: '100%',
+    playerVars: Object.assign({ playsinline: 1, rel: 0 }, location.protocol.startsWith('http') ? { origin: location.origin } : {}),
+    events: {
+      onReady: () => setStatus('Vídeo cargado. Pulsa Empezar.'),
+      onError: e => {
+        const m = {
+          2: 'URL de vídeo no válida.',
+          5: 'Error del reproductor HTML5.',
+          100: 'El vídeo no existe o es privado.',
+          101: 'El autor no permite incrustar este vídeo. Prueba con otra versión.',
+          150: 'El autor no permite incrustar este vídeo. Prueba con otra versión.',
+          153: 'YouTube no recibe el origen de la página. Abre la app desde http://localhost o https://, no desde un archivo, y desactiva los escudos de Brave para esta página.'
+        };
+        setStatus('Error ' + e.data + ': ' + (m[e.data] || 'YouTube no puede reproducir este vídeo aquí.'), true);
+      }
+    }
+  });
+}
+
+/* ---------- Sincronización ---------- */
+const offset = () => parseFloat($('off').value) || 0;
+
+function seekLine(i) {
+  if (!player || !player.seekTo) return;
+  waiting = false; setStatus('');
+  player.seekTo(lines[i].t + offset(), true); player.playVideo();
+}
+
+function start() {
+  if (!lines.length) { setStatus('Primero elige una canción.', true); return; }
+  if (!player || !player.seekTo) { setStatus('Primero carga el vídeo de YouTube.', true); return; }
+  waiting = false; setStatus('');
+  player.seekTo(Math.max(0, lines[0].t + offset() - 2), true); player.playVideo();
+}
+
+function tick() {
+  if (!player || !player.getCurrentTime || !lines.length) return;
+  const t = player.getCurrentTime() - offset();
+  let i = -1;
+  for (let k = 0; k < lines.length; k++) { if (lines[k].t <= t) i = k; else break; }
+  if (i !== cur) {
+    cur = i; waiting = false;
+    document.querySelectorAll('.ln.cur').forEach(e => e.classList.remove('cur'));
+    if (i >= 0) {
+      const el = $('lyrics').children[i];
+      el.classList.add('cur');
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      const first = lines[i].inputs.find(x => !x.disabled);
+      if (first) first.focus({ preventScroll: true });
+    }
+  }
+  if (i < 0 || player.getPlayerState() !== 1) return;
+  const ln = lines[i];
+  if (t >= ln.end - 0.15 && ln.inputs.some(x => !x.disabled)) {
+    player.pauseVideo(); waiting = true;
+    setStatus('Pausado: completa las palabras de esta línea para seguir.', true);
+    ln.inputs.find(x => !x.disabled).focus({ preventScroll: true });
+  }
+}
+
+/* ---------- Eventos ---------- */
+$('btnSearch').onclick = search;
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+$('btnLoad').onclick = loadVideo;
+$('yt').addEventListener('keydown', e => { if (e.key === 'Enter') loadVideo(); });
+$('btnStart').onclick = start;
+$('btnRev').onclick = revealLine;
+$('pct').onchange = () => { if (lines.length) { buildLyrics(); setStatus('Huecos regenerados.'); } };
+setInterval(tick, 100);
+</script>
+</body>
+</html>
